@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sign-guard"
+version = "0.1.0"
+description = "File signing, signature verification and certificate management. Ed25519, local vault, X.509 inspection, 10 languages."
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "MIT"}
+keywords = ["signing", "ed25519", "certificate", "verification", "x509"]
+
+[project.scripts]
+sign-guard = "sign_guard.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

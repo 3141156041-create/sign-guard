@@ -1,0 +1,64 @@
+name: Build downloadable binaries
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            artifact: sign-guard-windows.exe
+          - os: macos-latest
+            artifact: sign-guard-macos
+          - os: ubuntu-latest
+            artifact: sign-guard-linux
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pyinstaller
+      - name: Build protected payload
+        shell: bash
+        run: |
+          python tools/protect_build.py build
+          python tools/protect_build.py verify
+      - name: Build single-file binary
+        shell: bash
+        run: |
+          sep=":"; [ "$RUNNER_OS" = "Windows" ] && sep=";"
+          args=()
+          while IFS= read -r m; do [ -n "$m" ] && args+=(--hidden-import "$m"); done < build/protected/hidden_imports.txt
+          pyinstaller --onefile --windowed --name sign-guard --paths src --exclude-module sign_guard --add-data "build/protected/payload.bin${sep}protected" --add-data "build/protected/manifest.json${sep}protected" "${args[@]}" pack_entry.py
+          ls dist
+      - name: Rename artifact
+        shell: bash
+        run: |
+          mkdir -p release
+          if [ -d dist/sign-guard.app ]; then
+            ditto -c -k --keepParent dist/sign-guard.app release/${{ matrix.artifact }}.zip
+          else
+            cp dist/sign-guard* release/${{ matrix.artifact }}
+          fi
+          python - <<'PY'
+          import hashlib, pathlib
+          for p in sorted(pathlib.Path('release').iterdir()):
+              if p.is_file() and not p.name.endswith('.sha256'):
+                  p.with_name(p.name + '.sha256').write_text(hashlib.sha256(p.read_bytes()).hexdigest() + '  ' + p.name + '\n')
+          PY
+          ls -la release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: release/*
+      - name: Publish to GitHub Release (on tag)
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release/*

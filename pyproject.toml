@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "sign-guard"
-version = "0.1.0"
+version = "0.1.2"
 description = "File signing, signature verification and certificate management. Ed25519, local vault, X.509 inspection, 10 languages."
 readme = "README.md"
 requires-python = ">=3.10"

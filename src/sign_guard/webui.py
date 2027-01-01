@@ -19,6 +19,7 @@ import threading
 import time
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 
 from . import __version__, updates
 from .app_html import HTML
@@ -27,7 +28,7 @@ from .i18n import UI
 from .signing import hash_bytes, probe_os_signature, sign_bytes
 from .signing import verify_signature_doc
 
-TITLE = "Sign Guard"
+TITLE = "签名管家"
 MAX_UPLOAD = 96 * 1024 * 1024
 _ICON_SVG = (
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">'
@@ -183,6 +184,42 @@ def make_handler(vault):
     return Handler
 
 
+
+def _browser_candidates():
+    """Edge/Chrome 可执行文件候选。
+
+    Windows 上 Edge/Chrome 通常不在 PATH 里，只用 shutil.which 会找不到，
+    然后误跳默认浏览器；必须查 Program Files / LOCALAPPDATA 固定位置。
+    """
+    names = []
+    if sys.platform.startswith("win"):
+        for root in (os.environ.get("ProgramFiles(x86)", ""),
+                     os.environ.get("ProgramFiles", ""),
+                     os.environ.get("LOCALAPPDATA", "")):
+            if root:
+                names += [os.path.join(
+                    root, r"Microsoft\Edge\Application\msedge.exe"),
+                    os.path.join(
+                        root, r"Google\Chrome\Application\chrome.exe")]
+        names += ["msedge", "chrome"]
+    elif sys.platform == "darwin":
+        names += ["/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+                  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+                  "microsoft-edge", "google-chrome"]
+    else:
+        names += ["microsoft-edge", "google-chrome", "google-chrome-stable",
+                  "chromium", "chromium-browser", "brave-browser"]
+    found = []
+    for name in names:
+        try:
+            path = name if os.path.isfile(name) else shutil.which(name)
+        except Exception:
+            path = None
+        if path and path not in found:
+            found.append(path)
+    return found
+
+
 def _open_window(url):
     try:
         import webview
@@ -191,22 +228,24 @@ def _open_window(url):
         return True
     except Exception:
         pass
-    for name in ("msedge", "chrome", "google-chrome", "chromium",
-                 "chromium-browser"):
-        exe = shutil.which(name)
-        if exe:
-            try:
-                subprocess.Popen([exe, "--app=" + url,
-                                  "--window-size=1180,800"],
-                                 stdin=subprocess.DEVNULL,
-                                 stdout=subprocess.DEVNULL,
-                                 stderr=subprocess.DEVNULL)
-                return False
-            except Exception:
-                continue
+    for exe in _browser_candidates():
+        # 独立 profile：已开着 Edge/Chrome 时 --app 也开独立应用窗口，
+        # 不会把页面塞进已有浏览器窗口/标签页。
+        profile = Path.home() / ".cache" / "sign-guard" / "browser-profile"
+        try:
+            profile.mkdir(parents=True, exist_ok=True)
+            subprocess.Popen([exe, "--app=" + url,
+                              "--window-size=1180,800",
+                              "--user-data-dir=" + str(profile),
+                              "--no-first-run", "--disable-extensions"],
+                             stdin=subprocess.DEVNULL,
+                             stdout=subprocess.DEVNULL,
+                             stderr=subprocess.DEVNULL)
+            return False
+        except Exception:
+            continue
     webbrowser.open(url)
     return False
-
 
 def main(argv=None):
     vault = Vault()
@@ -216,14 +255,19 @@ def main(argv=None):
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     global _last_ping
-    _last_ping = time.time()
+    started = time.time()
+    _last_ping = started
     if _open_window(url):
         server.shutdown()
         return 0
-    # Browser/app-mode window: exit after pings stop (window closed).
-    deadline = time.time() + 180
-    while time.time() < deadline or time.time() - _last_ping < 20:
-        if time.time() - _last_ping > 20 and time.time() > deadline - 160:
+    # 首次 ping 前给足冷启动时间；之后关窗 ping 停 25 秒自动退出。
+    seen_ping = False
+    while True:
+        if _last_ping > started:
+            seen_ping = True
+        if seen_ping and time.time() - _last_ping > 25:
+            break
+        if not seen_ping and time.time() - started > 180:
             break
         time.sleep(1)
     server.shutdown()
@@ -233,7 +277,7 @@ def main(argv=None):
 def self_test():
     import tempfile
     html = render_html()
-    assert "__UI_JSON__" not in html and "Sign Guard" in html
+    assert "__UI_JSON__" not in html and "签名管家" in html and "Sign Guard" in html
     with tempfile.TemporaryDirectory() as tmp:
         vault = Vault(root=tmp)
         cert = vault.create_identity("Self Test", days=30)

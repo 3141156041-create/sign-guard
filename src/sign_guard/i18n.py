@@ -304,3 +304,22 @@ _ROWS = {
 
 UI = {lang: dict(zip(_KEYS, row)) for lang, row in _ROWS.items()}
 LANGS = tuple(_ROWS.keys())
+
+# 应用名（与 LANGS 同序：zh-CN, en, ja, ko, es, fr, de, pt, ru, ar）
+APP_NAMES = ("签名管家", "Sign Guard", "署名管理", "서명 관리자", "Gestor de firmas", "Gestionnaire de signatures", "Signatur-Manager", "Gerente de assinaturas", "Менеджер подписей", "مدير التوقيعات")
+
+
+def app_name(lang=None):
+    """应用名随语言切换；未知语言回退中文名。"""
+    if lang:
+        key = str(lang).strip().lower().replace("_", "-")
+        for code, name in zip(LANGS, APP_NAMES):
+            if key == code.lower() or key.startswith(code.lower() + "-"):
+                return name
+        if key.startswith("zh"):
+            return APP_NAMES[0]
+    return APP_NAMES[0]
+
+for _lang, _name in zip(LANGS, APP_NAMES):
+    UI[_lang]["title"] = _name
+del _lang, _name

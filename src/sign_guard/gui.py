@@ -10,9 +10,9 @@ from .signing import hash_file, verify_file
 
 def main(argv=None):
     root = tk.Tk()
-    root.title("Sign Guard")
+    root.title("签名管家")
     root.geometry("560x360")
-    label = tk.Label(root, text="Sign Guard — 文件签名校验",
+    label = tk.Label(root, text="签名管家 — 文件签名校验",
                      font=("", 16, "bold"))
     label.pack(pady=18)
     out = tk.Text(root, height=10, wrap="word")
@@ -38,7 +38,7 @@ def main(argv=None):
                 result["verdict"], result["signer"],
                 "\n".join(result["reasons"])))
         except Exception as exc:
-            messagebox.showerror("Sign Guard", str(exc))
+            messagebox.showerror("签名管家", str(exc))
 
     tk.Button(root, text="文件指纹 (SHA-256)", command=do_hash).pack(pady=6)
     tk.Button(root, text="校验签名 (.sig.json)", command=do_verify).pack(pady=6)

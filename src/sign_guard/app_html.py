@@ -10,7 +10,7 @@ apps.  ``__UI_JSON__`` / ``__ICON_SVG__`` are replaced at render time.
 HTML = r"""<!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Sign Guard</title>
+<title>签名管家</title>
 <style>
 *{box-sizing:border-box}body{margin:0;font-family:-apple-system,"Segoe UI",
 "Microsoft YaHei","Noto Sans CJK SC",sans-serif;color:#1d1d1f;background:#fff}

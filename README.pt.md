@@ -1,4 +1,4 @@
-# Sign Guard — assinatura, verificação e certificados
+# Gerente de assinaturas
 
 Assine arquivos, detecte alterações e gerencie certificados, tudo local e offline. Ed25519, inspeção X.509, 10 idiomas.
 

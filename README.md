@@ -1,4 +1,4 @@
-# Sign Guard — file signing, verification & certificates
+# Sign Guard
 
 **Sign any file, prove it was not changed, manage your certificates —
 all on your own computer, offline, zero dependencies.**
